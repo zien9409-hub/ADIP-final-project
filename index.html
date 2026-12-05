@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>多焦影像融合</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+</head>
+<body>
+    <main class="page-width">
+        <section class="input-section" aria-labelledby="inputs-title">
+            <div class="section-heading">
+                <h1 id="inputs-title">選擇影像</h1>
+                <button type="button" id="sample" class="secondary">載入範例</button>
+            </div>
+            <form id="upload-form">
+                <div class="upload-grid">
+                    <div class="upload-card" data-input="A">
+                        <div class="upload-heading"><h2><span>A</span> 短焦</h2><button class="clear" type="button" aria-label="移除 A 圖" hidden>移除</button></div>
+                        <input type="file" accept="image/*" aria-label="選擇 A 圖" hidden>
+                        <button class="dropzone" type="button" aria-label="選擇 A 圖">
+                            <img alt="A 圖預覽" hidden>
+                            <span class="pick-placeholder"><span class="pick-icon" aria-hidden="true">＋</span>選擇或拖放影像</span>
+                        </button>
+                        <span class="filename" hidden></span>
+                    </div>
+                    <div class="upload-card" data-input="B">
+                        <div class="upload-heading"><h2><span>B</span> 長焦</h2><button class="clear" type="button" aria-label="移除 B 圖" hidden>移除</button></div>
+                        <input type="file" accept="image/*" aria-label="選擇 B 圖" hidden>
+                        <button class="dropzone" type="button" aria-label="選擇 B 圖">
+                            <img alt="B 圖預覽" hidden>
+                            <span class="pick-placeholder"><span class="pick-icon" aria-hidden="true">＋</span>選擇或拖放影像</span>
+                        </button>
+                        <span class="filename" hidden></span>
+                    </div>
+                    <div class="upload-card" data-input="F">
+                        <div class="upload-heading"><h2><span>F</span> 參考全焦圖 <small>選填</small></h2><button class="clear" type="button" aria-label="移除 F 圖" hidden>移除</button></div>
+                        <input type="file" accept="image/*" aria-label="選擇 F 圖" hidden>
+                        <button class="dropzone" type="button" aria-label="選擇 F 圖">
+                            <img alt="F 圖預覽" hidden>
+                            <span class="pick-placeholder"><span class="pick-icon" aria-hidden="true">＋</span>選擇或拖放影像</span>
+                        </button>
+                        <span class="filename" hidden></span>
+                    </div>
+                </div>
+                <div class="process-row">
+                    <p id="status" role="status" aria-live="polite">請選擇 A、B 兩張相同尺寸的影像。</p>
+                    <button type="submit" id="process" class="primary" disabled>開始處理</button>
+                </div>
+            </form>
+        </section>
+
+        <section id="results" class="result-section" aria-labelledby="results-title">
+            <div class="section-heading">
+                <h2 id="results-title">處理結果</h2>
+                <div class="downloads">
+                    <a id="download" class="secondary" download="全焦圖.png" hidden>下載全焦圖</a>
+                    <a id="download-level3" class="secondary" download="Level3_大氣渲染.png" hidden>下載 Level 3</a>
+                </div>
+            </div>
+            <div class="view-toolbar">
+                <div class="modes" role="group" aria-label="顯示影像">
+                    <button type="button" data-mode="compare" aria-pressed="true" disabled>合成與參考</button>
+                    <button type="button" data-mode="originals" aria-pressed="false" disabled>原始 A／B</button>
+                    <button type="button" data-mode="masks" aria-pressed="false" disabled>前景／背景遮罩</button>
+                    <button type="button" data-mode="level3" aria-pressed="false" disabled>Level 3 大氣渲染</button>
+                    <button type="button" data-mode="depth" aria-pressed="false" disabled>Depth／Transmission</button>
+                </div>
+                <div class="zoom" role="group" aria-label="同步放大兩張圖">
+                    <button type="button" id="zoom-out" aria-label="同步縮小" disabled>−</button>
+                    <button type="button" id="zoom-reset" title="重設縮放和位置" disabled>100%</button>
+                    <button type="button" id="zoom-in" aria-label="同步放大" disabled>+</button>
+                </div>
+            </div>
+            <p id="zoom-hint" class="zoom-hint" hidden>拖曳任一張圖可同步移動。</p>
+            <div class="comparison" id="comparison">
+                <figure class="image-pane">
+                    <figcaption>合成圖</figcaption>
+                    <div class="viewport"><img alt="合成圖" hidden draggable="false"><span class="placeholder">處理完成後顯示</span></div>
+                </figure>
+                <figure class="image-pane">
+                    <figcaption>參考圖 F</figcaption>
+                    <div class="viewport"><img alt="參考圖 F" hidden draggable="false"><span class="placeholder">選擇 F 後可對照</span></div>
+                </figure>
+            </div>
+            <div class="metrics" aria-label="影像評估">
+                <div class="metric"><h3>PSNR</h3><p><output id="psnr">—</output> <span>dB</span></p></div>
+                <div class="metric"><h3>MS-SSIM</h3><p><output id="ms-ssim">—</output></p></div>
+                <p id="metric-note">提供 F 後顯示評估分數。</p>
+            </div>
+
+            <section id="level3-controls" class="level3-controls" aria-labelledby="level3-title" hidden>
+                <div class="level3-heading">
+                    <div>
+                        <h3 id="level3-title">Level 3 大氣渲染控制</h3>
+                        <p>調整滑桿後放開，即重新以 C++ V3 soft-depth 演算法渲染。</p>
+                    </div>
+                    <span id="level3-status" class="level3-status">預設參數</span>
+                </div>
+                <div class="slider-grid">
+                    <label class="slider-control">
+                        <span><strong>Fog Density β</strong><output id="beta-value">0.80</output></span>
+                        <input id="beta" type="range" min="0" max="2" step="0.05" value="0.80">
+                    </label>
+                    <label class="slider-control">
+                        <span><strong>Atmospheric Light A</strong><output id="atmospheric-value">0.92</output></span>
+                        <input id="atmospheric-light" type="range" min="0.50" max="1" step="0.01" value="0.92">
+                    </label>
+                    <label class="slider-control">
+                        <span><strong>Light X</strong><output id="light-x-value">0.20</output></span>
+                        <input id="light-x" type="range" min="0" max="1" step="0.01" value="0.20">
+                    </label>
+                    <label class="slider-control">
+                        <span><strong>Light Y</strong><output id="light-y-value">0.20</output></span>
+                        <input id="light-y" type="range" min="0" max="1" step="0.01" value="0.20">
+                    </label>
+                    <label class="slider-control">
+                        <span><strong>Light Intensity</strong><output id="light-intensity-value">0.15</output></span>
+                        <input id="light-intensity" type="range" min="0" max="0.50" step="0.01" value="0.15">
+                    </label>
+                    <label class="slider-control">
+                        <span><strong>Light Spread σ</strong><output id="light-sigma-value">0.28</output></span>
+                        <input id="light-sigma" type="range" min="0.05" max="0.60" step="0.01" value="0.28">
+                    </label>
+                </div>
+            </section>
+        </section>
+    </main>
+</body>
+</html>
